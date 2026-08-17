@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}CipherSafe - Vault{% endblock %}
+{% block head %}
+<style>
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { text-align: center; padding: 1.5rem; }
+    .stat-val { font-size: 2rem; font-weight: bold; margin: 0.5rem 0; }
+    
+    .vault-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+    @media (max-width: 768px) { .vault-grid { grid-template-columns: 1fr; } }
+    
+    .entry-list { display: flex; flex-direction: column; gap: 1rem; }
+    .entry {
+        background: #0f172a;
+        border: 1px solid #334155;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .entry-info h3 { margin: 0 0 0.25rem 0; font-size: 1.1rem; }
+    .entry-info p { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+    .badges { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+    .badge { padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.75rem; font-weight: bold; }
+    .badge-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+    .badge-success { background: rgba(34, 197, 94, 0.2); color: var(--success); border: 1px solid var(--success); }
+    .badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="grid">
+    <div class="card stat-card">
+        <h3 style="color:var(--text-muted);font-size:1rem;font-weight:normal;">Total Entries</h3>
+        <div class="stat-val" style="color:var(--accent);">{{ stats.total }}</div>
+    </div>
+    <div class="card stat-card">
+        <h3 style="color:var(--text-muted);font-size:1rem;font-weight:normal;">Breached Passwords</h3>
+        <div class="stat-val" style="color: {% if stats.breached > 0 %}var(--danger){% else %}var(--success){% endif %}">{{ stats.breached }}</div>
+    </div>
+    <div class="card stat-card">
+        <h3 style="color:var(--text-muted);font-size:1rem;font-weight:normal;">Weak Passwords</h3>
+        <div class="stat-val" style="color: {% if stats.weak > 0 %}var(--warning){% else %}var(--success){% endif %}">{{ stats.weak }}</div>
+    </div>
+</div>
+
+<div class="vault-grid">
+    <div>
+        <h2 style="margin-bottom: 1rem;">My Vault</h2>
+        {% if entries %}
+            <div class="entry-list">
+                {% for e in entries %}
+                <div class="entry">
+                    <div class="entry-info">
+                        <h3>{{ e.title }}</h3>
+                        <p>{{ e.username }}</p>
+                        <div class="badges">
+                            {% if e.breach_count > 0 %}
+                                <span class="badge badge-danger">Breached ({{ e.breach_count }}x)</span>
+                            {% else %}
+                                <span class="badge badge-success">HIBP Safe</span>
+                            {% endif %}
+                            
+                            {% if e.strength_score < 3 %}
+                                <span class="badge badge-warning">Weak Password</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div style="display:flex; gap: 0.5rem;">
+                        <button class="btn btn-outline" onclick="navigator.clipboard.writeText('{{ e.plain_password | replace('\'', '\\\'') }}'); alert('Password copied!')">Copy</button>
+                        <form method="POST" action="/delete/{{ e.id }}" style="display:inline;" onsubmit="return confirm('Delete this entry?');">
+                            <button type="submit" class="btn btn-danger">X</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card" style="text-align:center; padding: 3rem 1rem;">
+                <p style="color:var(--text-muted);">Your vault is empty.</p>
+            </div>
+        {% endif %}
+    </div>
+    
+    <div>
+        <div class="card">
+            <h2 style="margin-bottom: 1rem;">Add Entry</h2>
+            <form method="POST" action="/add">
+                <input type="text" name="title" placeholder="Title (e.g. GitHub)" required>
+                <input type="text" name="username" placeholder="Username / Email">
+                
+                <div style="display:flex; gap: 0.5rem; margin-bottom:1rem;">
+                    <input type="password" name="password" id="pwd_field" placeholder="Password" style="margin:0;" required>
+                    <button type="button" class="btn btn-outline" onclick="generatePwd()">Generate</button>
+                </div>
+                
+                <input type="url" name="url" placeholder="URL (optional)">
+                <input type="text" name="notes" placeholder="Notes (optional)">
+                
+                <button type="submit" class="btn" style="width: 100%;">Save to Vault</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function generatePwd() {
+        const res = await fetch('/generate');
+        const data = await res.json();
+        const field = document.getElementById('pwd_field');
+        field.type = 'text'; // Show the generated password
+        field.value = data.password;
+    }
+</script>
+{% endblock %}
